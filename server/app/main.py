@@ -30,4 +30,5 @@ async def root():
 
 @app.get("/health", response_model=Health)
 async def health():
+    from .schemas import Health
     return Health(status="ok", version=settings.APP_VERSION)
