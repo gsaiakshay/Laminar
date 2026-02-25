@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Float, Text, Boolean
+from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Float, Text, Boolean, Index
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from .db import Base
@@ -10,6 +10,7 @@ class Venue(Base):
     name = Column(String(255), nullable=False)
     capacity = Column(Integer, nullable=True)
     cameras = relationship("Camera", back_populates="venue")
+    Index('idx_venue_name', name)
 
 
 class Camera(Base):
@@ -20,6 +21,7 @@ class Camera(Base):
     rtsp_url = Column(Text)
     active = Column(Boolean, default=True)
     venue = relationship("Venue", back_populates="cameras")
+    Index('idx_camera_venue_id', venue_id)
 
 
 class User(Base):
