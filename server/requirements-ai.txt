@@ -1,0 +1,8 @@
+# Optional AI/Inference dependencies (install separately)
+ultralytics==8.0.150
+opencv-python-headless==4.8.0.74
+numpy==1.26.2
+# Torch platform wheels vary by OS; install per https://pytorch.org
+# torch
+# torchvision
+onnxruntime==1.15.0
