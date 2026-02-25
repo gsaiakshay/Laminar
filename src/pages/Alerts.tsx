@@ -61,19 +61,16 @@ const Alerts = () => {
         {/* Filters */}
         <div className="flex items-center gap-2">
           <Filter className="w-4 h-4 text-muted-foreground" />
-          {(["all", "critical", "warning", "info"] as const).map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                filter === f
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted-foreground hover:bg-muted"
-              }`}
-            >
-              {f === "all" ? "All" : f.charAt(0).toUpperCase() + f.slice(1)}
-            </button>
-          ))}
+          <select
+            value={filter}
+            onChange={(e) => setFilter(e.target.value as "all" | "critical" | "warning" | "info")}
+            className="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border border-border bg-background"
+          >
+            <option value="all">All</option>
+            <option value="critical">Critical</option>
+            <option value="warning">Warning</option>
+            <option value="info">Info</option>
+          </select>
         </div>
 
         {/* Alert list */}
