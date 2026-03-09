@@ -32,3 +32,4 @@ __pycache__/
 *.sln
 *.sw?
 .aider*
+node_modules

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Camera, Grid3X3, LayoutGrid, Video, Activity, Users, TrendingUp, ArrowUp, ArrowDown, Minus } from "lucide-react";
 import { useLiveDetection } from "@/hooks/useLiveDetection";
 import { motion } from "framer-motion";
+import { getCameraStreamUrl } from "@/lib/api";
 
 const Cameras = () => {
   const [gridCols, setGridCols] = useState(3);
@@ -72,6 +73,7 @@ const Cameras = () => {
                   riskLevel={cam.riskLevel}
                   useWebcam={useWebcam && cam.status === "online"}
                   confidence={cam.confidence}
+                  streamUrl={getCameraStreamUrl()}
                 />
                 {/* Live detection overlay info */}
                 {cam.status === "online" && (

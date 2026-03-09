@@ -1,62 +1,116 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import type { User, Session } from "@supabase/supabase-js";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 
 interface AuthContextType {
-  user: User | null;
-  session: Session | null;
+  user: string | null;
+  token: string | null;
   loading: boolean;
-  signUp: (email: string, password: string, displayName?: string) => Promise<{ error: string | null }>;
+  signUp: (email: string, password: string) => Promise<{ error: string | null }>;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
-  signOut: () => Promise<void>;
+  signOut: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+const API = import.meta.env.VITE_API_BASE + "/api";
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [session, setSession] = useState<Session | null>(null);
+  const [token, setToken] = useState<string | null>(
+    localStorage.getItem("access_token")
+  );
+  const [user, setUser] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Decode token safely
+  const decodeToken = (jwt: string) => {
+    try {
+      const payload = JSON.parse(atob(jwt.split(".")[1]));
+      return payload.sub ?? null;
+    } catch {
+      return null;
+    }
+  };
+
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
+    if (token) {
+      const email = decodeToken(token);
+      if (email) {
+        setUser(email);
+        localStorage.setItem("access_token", token);
+      } else {
+        localStorage.removeItem("access_token");
+        setToken(null);
+        setUser(null);
+      }
+    } else {
+      localStorage.removeItem("access_token");
+      setUser(null);
+    }
+    setLoading(false);
+  }, [token]);
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
+  // ================= SIGN UP =================
+  const signUp = async (email: string, password: string) => {
+    try {
+      const res = await fetch(`${API}/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
 
-    return () => subscription.unsubscribe();
-  }, []);
+      const data = await res.json();
 
-  const signUp = async (email: string, password: string, displayName?: string) => {
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { display_name: displayName || email.split("@")[0] },
-        emailRedirectTo: window.location.origin,
-      },
-    });
-    return { error: error?.message || null };
+      if (!res.ok) return { error: data.detail || "Error" };
+
+      setToken(data.access_token);
+      return { error: null };
+    } catch {
+      return { error: "Server error" };
+    }
   };
 
+  // ================= SIGN IN =================
   const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return { error: error?.message || null };
+    try {
+      const formData = new URLSearchParams();
+      formData.append("username", email);
+      formData.append("password", password);
+
+      const res = await fetch(`${API}/auth/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: formData,
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) return { error: data.detail || "Invalid credentials" };
+
+      setToken(data.access_token);
+      return { error: null };
+    } catch {
+      return { error: "Server error" };
+    }
   };
 
-  const signOut = async () => {
-    await supabase.auth.signOut();
+  const signOut = () => {
+    localStorage.removeItem("access_token");
+    setToken(null);
+    setUser(null);
+    window.location.href = "/login"; // Force redirect
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, signUp, signIn, signOut }}>
+    <AuthContext.Provider
+      value={{ user, token, loading, signUp, signIn, signOut }}
+    >
       {children}
     </AuthContext.Provider>
   );

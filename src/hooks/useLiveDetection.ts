@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { getVenues, getLatestCameraStates, subscribeToCrowdData } from "@/lib/api";
+import { useEffect, useState } from "react";
+import { startDetection, getDetectionStatus, subscribeToLiveDetection } from "@/lib/api";
 
 export interface LiveCamera {
   id: string;
@@ -13,91 +13,154 @@ export interface LiveCamera {
   confidence: number;
   trend: "rising" | "falling" | "stable";
 }
+
 export function useLiveDetection() {
-  const [cameras, setCameras] = useState<LiveCamera[]>([]);
 
-  useEffect(() => {
-    let mounted = true;
+  const [cameras, setCameras] = useState<LiveCamera[]>([
+    {
+      id: "1",
+      name: "Entrance Camera",
+      location: "Gate",
+      status: "online",
+      peopleCount: 0,
+      riskLevel: "low",
+      fps: 1,
+      detections: 0,
+      confidence: 0.9,
+      trend: "stable",
+    },
+    {
+      id: "2",
+      name: "Lobby Camera",
+      location: "Main Hall",
+      status: "online",
+      peopleCount: 0,
+      riskLevel: "low",
+      fps: 1,
+      detections: 0,
+      confidence: 0.9,
+      trend: "stable",
+    },
+    {
+      id: "3",
+      name: "Parking Camera",
+      location: "Parking",
+      status: "online",
+      peopleCount: 0,
+      riskLevel: "low",
+      fps: 1,
+      detections: 0,
+      confidence: 0.9,
+      trend: "stable",
+    }
+  ]);
 
-    // Load venues to map venue ids to names/capacities
-    getVenues()
-      .then((venues) => {
-        if (!mounted) return;
+  async function runDetection(cameraId: number) {
+    try {
 
-        // Load latest camera states from recent crowd_data
-        return getLatestCameraStates().then((states) => {
-          if (!mounted) return;
+      const { task_id } = await startDetection(cameraId);
 
-          const mapped = states.map((s: any) => {
-            const venue = venues.find((v: any) => v.id === s.venue_id);
-            const cap = venue?.capacity ?? 500;
-            const count = s.detected_count ?? 0;
-            const ratio = cap > 0 ? count / cap : 0;
-            const riskLevel: any = ratio > 0.9 ? "critical" : ratio > 0.7 ? "high" : ratio > 0.4 ? "medium" : "low";
+      const interval = setInterval(async () => {
 
-            return {
-              id: s.camera_id,
-              name: s.camera_id,
-              location: venue?.name ?? s.venue_id,
-              status: "online",
-              peopleCount: count,
-              riskLevel,
-              fps: 1,
-              detections: count,
-              confidence: s.confidence ?? 0.85,
-              trend: "stable",
-            } as LiveCamera;
-          });
+        const status = await getDetectionStatus(task_id);
 
-          setCameras(mapped);
-        });
-      })
-      .catch(() => {});
+        if (status.status === "completed") {
 
-    // Subscribe to live crowd data
-    const unsub = subscribeToCrowdData((row: any) => {
-      setCameras((prev) => {
-        const found = prev.find((p) => p.id === row.camera_id);
-        const count = row.detected_count ?? 0;
-        const cap = prev.find((p) => p.id === row.camera_id)?.peopleCount ?? 500;
-        const ratio = cap > 0 ? count / cap : 0;
-        const riskLevel: any = ratio > 0.9 ? "critical" : ratio > 0.7 ? "high" : ratio > 0.4 ? "medium" : "low";
+          clearInterval(interval);
 
-        if (found) {
-          return prev.map((p) =>
-            p.id === row.camera_id
-              ? { ...p, peopleCount: count, detections: count, confidence: row.confidence ?? p.confidence, riskLevel, trend: count > p.peopleCount ? "rising" : count < p.peopleCount ? "falling" : "stable" }
-              : p
+          const result = status?.result || {};
+
+          console.log("Detection result:", result);
+
+          const count = result.people_detected ?? 0;
+
+          const riskLevel =
+            count > 500
+              ? "critical"
+              : count > 300
+              ? "high"
+              : count > 150
+              ? "medium"
+              : "low";
+
+          setCameras((prev) =>
+            prev.map((c) =>
+              c.id === String(cameraId)
+                ? {
+                    ...c,
+                    peopleCount: count,
+                    detections: count,
+                    confidence: 0.9,
+                    riskLevel,
+                    trend:
+                      count > c.peopleCount
+                        ? "rising"
+                        : count < c.peopleCount
+                        ? "falling"
+                        : "stable"
+                  }
+                : c
+            )
           );
+
         }
 
-        // New camera
-        return [
-          {
-            id: row.camera_id,
-            name: row.camera_id,
-            location: row.venue_id ?? "unknown",
-            status: "online",
-            peopleCount: count,
-            riskLevel,
-            fps: 1,
-            detections: count,
-            confidence: row.confidence ?? 0.85,
-            trend: "stable",
-          },
-          ...prev,
-        ].slice(0, 200);
-      });
+        if (status.status === "failed") {
+          clearInterval(interval);
+        }
+
+      }, 2000);
+
+    } catch (err) {
+      console.error("Detection failed:", err);
+    }
+  }
+
+  useEffect(() => {
+
+    const unsubscribe = subscribeToLiveDetection((data) => {
+
+      console.log("Live detection update:", data);
+
+      const count = data?.people_detected ?? 0;
+
+      if (data?.alert) {
+        console.warn("🚨 ALERT:", data.alert);
+      }
+
+      setCameras((prev) =>
+        prev.map((cam) =>
+          cam.id === "1"
+            ? {
+                ...cam,
+                peopleCount: count,
+                detections: count,
+                riskLevel: (data?.risk_level ?? "LOW").toLowerCase() as
+                  "low" | "medium" | "high" | "critical",
+                trend: count > cam.peopleCount ? "rising" : "stable"
+              }
+            : cam
+        )
+      );
+
     });
 
-    return () => {
-      mounted = false;
-      unsub && unsub();
-    };
+    return () => unsubscribe();
+
   }, []);
 
-  const totalDetections = cameras.reduce((s, c) => s + c.detections, 0);
+  const totalDetections = cameras.reduce(
+    (sum, cam) => sum + (cam.peopleCount || 0),
+    0
+  );
+
   const onlineCount = cameras.filter((c) => c.status === "online").length;
 
-  return { cameras, totalDetections, onlineCount, totalCameras: cameras.length };
+  return {
+    cameras,
+    totalDetections,
+    onlineCount,
+    totalCameras: cameras.length,
+    runDetection
+  };
 }

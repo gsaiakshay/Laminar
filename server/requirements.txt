@@ -1,13 +1,47 @@
-fastapi==0.100.0
-uvicorn[standard]==0.22.0
-SQLAlchemy==2.0.22
-asyncpg==0.27.0
-alembic==1.11.1
-pydantic==1.10.11
-loguru==0.7.0
-python-dotenv==1.0.0
-celery==5.3.1
-redis==5.2.0
-psycopg2-binary==2.9.6
-python-multipart==0.0.6
-aiohttp==3.8.4
+# -----------------------------
+# FastAPI Core
+# -----------------------------
+fastapi==0.110.0
+uvicorn[standard]==0.27.1
+
+# -----------------------------
+# Database
+# -----------------------------
+SQLAlchemy==2.0.27
+asyncpg==0.29.0
+alembic==1.13.1
+psycopg2-binary==2.9.9
+
+# -----------------------------
+# Pydantic
+# -----------------------------
+pydantic==2.6.4
+pydantic-settings==2.2.1
+
+# -----------------------------
+# Background Tasks
+# -----------------------------
+celery==5.3.6
+redis==5.0.1
+
+# -----------------------------
+# Utilities
+# -----------------------------
+loguru==0.7.2
+python-dotenv==1.0.1
+python-multipart==0.0.9
+aiohttp==3.9.3
+sse-starlette==1.6.5
+numpy==1.26.4
+# -----------------------------
+# YOLO (CPU SAFE)
+# -----------------------------
+ultralytics==8.2.0
+opencv-python-headless==4.9.0.80
+torch==2.2.2+cpu
+torchvision==0.17.2+cpu
+--extra-index-url https://download.pytorch.org/whl/cpu
+passlib[bcrypt]
+python-jose[cryptography]
+email-validator
+bcrypt==4.1.2

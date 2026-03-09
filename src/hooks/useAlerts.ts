@@ -1,9 +1,13 @@
 import { useEffect, useState, useCallback } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import {
+  getAlerts,
+  acknowledgeAlert as apiAcknowledge,
+  dismissAlert as apiDismiss,
+} from "@/lib/api";
 
 export interface DbAlert {
-  id: string;
-  venue_id: string;
+  id: number;
+  venue_id: number;
   type: string;
   severity: string;
   message: string;
@@ -17,40 +21,47 @@ export function useAlerts() {
   const [loading, setLoading] = useState(true);
 
   const fetchAlerts = async () => {
-    const { data, error } = await supabase
-      .from("alerts")
-      .select("*, venues(name)")
-      .order("created_at", { ascending: false })
-      .limit(100);
-
-    if (!error && data) {
-      setAlerts(
-        data.map((a: any) => ({
-          ...a,
-          venue_name: a.venues?.name || "Unknown",
-        }))
-      );
+    try {
+      const data = await getAlerts();
+      setAlerts(data);
+    } catch (error) {
+      console.error("Error fetching alerts:", error);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   useEffect(() => {
     fetchAlerts();
-
-    const channel = supabase
-      .channel("alerts-realtime")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "alerts" }, () => {
-        fetchAlerts();
-      })
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
   }, []);
 
-  const acknowledgeAlert = useCallback(async (id: string) => {
-    await supabase.from("alerts").update({ acknowledged: true }).eq("id", id);
-    setAlerts((prev) => prev.map((a) => (a.id === id ? { ...a, acknowledged: true } : a)));
+  const acknowledgeAlert = useCallback(async (id: number) => {
+    try {
+      await apiAcknowledge(String(id));
+      setAlerts((prev) =>
+        prev.map((a) =>
+          a.id === id ? { ...a, acknowledged: true } : a
+        )
+      );
+    } catch (error) {
+      console.error("Error acknowledging alert:", error);
+    }
   }, []);
 
-  return { alerts, loading, acknowledgeAlert, refetch: fetchAlerts };
+  const dismissAlert = useCallback(async (id: number) => {
+    try {
+      await apiDismiss(String(id));
+      setAlerts((prev) => prev.filter((a) => a.id !== id));
+    } catch (error) {
+      console.error("Error dismissing alert:", error);
+    }
+  }, []);
+
+  return {
+    alerts,
+    loading,
+    acknowledgeAlert,
+    dismissAlert,
+    refetch: fetchAlerts,
+  };
 }

@@ -61,13 +61,13 @@ const Venues = () => {
                     <div className="flex items-center gap-2 text-xs">
                       <Users className="w-3.5 h-3.5 text-muted-foreground" />
                       <span className="text-muted-foreground">
-                        {venue.current_count.toLocaleString()} / {venue.capacity.toLocaleString()}
+                        {(venue.current_count ?? 0).toLocaleString()} / {(venue.capacity ?? 0).toLocaleString()}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-xs">
                       <Camera className="w-3.5 h-3.5 text-muted-foreground" />
                       <span className="text-muted-foreground">
-                        {venue.active_cameras}/{venue.total_cameras} active
+                        {(venue.active_cameras ?? 0) / (venue.total_cameras ?? 0)} active
                       </span>
                     </div>
                   </div>

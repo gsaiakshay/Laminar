@@ -13,14 +13,28 @@ const statusConfig = {
   critical: { label: "Critical", className: "bg-danger/15 text-danger animate-pulse-glow" },
 };
 
-const StatusBadge = forwardRef<HTMLSpanElement, StatusBadgeProps>(({ status, className }, ref) => {
-  const config = statusConfig[status];
-  return (
-    <span ref={ref} className={cn("text-xs font-semibold px-2.5 py-1 rounded-full", config.className, className)}>
-      {config.label}
-    </span>
-  );
-});
+const StatusBadge = forwardRef<HTMLSpanElement, any>(
+  ({ status = "low", className, ...props }, ref) => {
+    const config =
+      statusConfig[status as keyof typeof statusConfig] ??
+      statusConfig["low"];
+
+    return (
+      <span
+        ref={ref}
+        className={cn(
+          "text-xs px-2 py-1 rounded-full font-medium",
+          config.className,
+          className
+        )}
+        {...props}
+      >
+        {config.label}
+      </span>
+    );
+  }
+);
+
 
 StatusBadge.displayName = "StatusBadge";
 

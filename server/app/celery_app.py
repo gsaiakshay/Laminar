@@ -9,8 +9,8 @@ celery_app = Celery(
     backend=str(settings.CELERY_RESULT_BACKEND),
 )
 
-celery_app.conf.task_routes = {"app.tasks.*": {"queue": "default"}}
+celery_app.conf.update(
+    broker_connection_retry_on_startup=True
+)
 
-@celery_app.task(bind=True)
-def debug_task(self):
-    print(f"Worker alive: {self.request}")
+celery_app.autodiscover_tasks(["app"])

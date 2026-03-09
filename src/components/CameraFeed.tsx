@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Camera, Video, VideoOff, RefreshCw, Maximize2, Users, Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import StatusBadge from "@/components/StatusBadge";
+import { getCameraStreamUrl } from "@/lib/api";
 
 interface CameraFeedProps {
   name: string;
@@ -12,6 +13,7 @@ interface CameraFeedProps {
   riskLevel: "low" | "medium" | "high" | "critical";
   useWebcam?: boolean;
   confidence?: number;
+  streamUrl?: string;
 }
 
 const RISK_COLORS: Record<string, string> = {
@@ -22,7 +24,7 @@ const RISK_COLORS: Record<string, string> = {
 };
 
 const CameraFeed = forwardRef<HTMLDivElement, CameraFeedProps>(
-  ({ name, location, status, peopleCount, riskLevel, useWebcam = false, confidence = 0.88 }, ref) => {
+  ({ name, location, status, peopleCount, riskLevel, useWebcam = false, confidence = 0.88,streamUrl }, ref) => {
     const videoRef = useRef<HTMLVideoElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const animFrameRef = useRef<number>(0);
@@ -129,7 +131,7 @@ const CameraFeed = forwardRef<HTMLDivElement, CameraFeedProps>(
         ctx.fillRect(0, canvas.height - 32, canvas.width, 32);
         ctx.fillStyle = color;
         ctx.font = "bold 11px monospace";
-        ctx.fillText(`DETECTIONS: ${peopleCount}`, 8, canvas.height - 10);
+        ctx.fillText(`PEOPLE: ${peopleCount}`, 8, canvas.height - 10);
         ctx.fillStyle = "#fff";
         ctx.fillText(`RISK: ${riskLevel.toUpperCase()}`, 180, canvas.height - 10);
         ctx.fillText(`CONF: ${(confidence * 100).toFixed(0)}%`, canvas.width - 100, canvas.height - 10);
@@ -191,7 +193,6 @@ const CameraFeed = forwardRef<HTMLDivElement, CameraFeedProps>(
           </span>
         </div>
 
-        {/* Simulated bounding box hints */}
         {Array.from({ length: Math.min(3, peopleCount) }, (_, i) => (
           <div
             key={i}
@@ -238,7 +239,11 @@ const CameraFeed = forwardRef<HTMLDivElement, CameraFeedProps>(
               )}
             </>
           ) : (
-            <SimulatedFeed />
+            <img
+              src={getCameraStreamUrl()}
+              className="w-full h-full object-cover"
+              alt="Live Camera Stream"
+            />
           )}
         </div>
 
@@ -257,3 +262,4 @@ const CameraFeed = forwardRef<HTMLDivElement, CameraFeedProps>(
 CameraFeed.displayName = "CameraFeed";
 
 export default CameraFeed;
+  

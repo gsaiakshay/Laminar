@@ -1,51 +1,84 @@
-from fastapi import APIRouter, Response
+from fastapi import APIRouter
 from sqlalchemy import select
-from ..db import AsyncSessionLocal
-from ..models import Alert as AlertModel
+from app.db import AsyncSessionLocal
+from app.models import Alert, Venue
+from sse_starlette.sse import EventSourceResponse
 import asyncio
-from starlette.responses import EventSourceResponse
 
-router = APIRouter()
+router = APIRouter(prefix="/alerts", tags=["alerts"])
 
 
-@router.get("/alerts")
+# ----------------------------------
+# GET ALERT LIST
+# ----------------------------------
+
+@router.get("/")
 async def list_alerts(limit: int = 100):
+
     async with AsyncSessionLocal() as session:
-        result = await session.execute(select(AlertModel).order_by(AlertModel.id.desc()).limit(limit))
-        rows = result.scalars().all()
-        return rows
+
+        result = await session.execute(
+            select(Alert)
+            .order_by(Alert.id.desc())
+            .limit(limit)
+        )
+
+        alerts = result.scalars().all()
+
+        data = []
+
+        for alert in alerts:
+
+            # get venue name
+            venue_result = await session.execute(
+                select(Venue).where(Venue.id == alert.venue_id)
+            )
+
+            venue = venue_result.scalar_one_or_none()
+
+            data.append({
+                "id": alert.id,
+                "venue_name": venue.name if venue else f"Venue {alert.venue_id}",
+                "severity": "critical",  # for testing
+                "message": alert.message,
+                "created_at": alert.created_at
+            })
+
+        return data
 
 
-@router.post("/alerts/{alert_id}/ack")
-async def ack_alert(alert_id: int):
-    async with AsyncSessionLocal() as session:
-        row = await session.get(AlertModel, alert_id)
-        if not row:
-            return {"ok": False}
-        # naive ack: add message prefix
-        row.message = (row.message or "") + " [acknowledged]"
-        await session.commit()
-        return {"ok": True}
+# ----------------------------------
+# STREAM ALERTS (REAL-TIME)
+# ----------------------------------
 
+@router.get("/stream")
+async def stream_alerts():
 
-@router.delete("/alerts/{alert_id}")
-async def delete_alert(alert_id: int):
-    async with AsyncSessionLocal() as session:
-        row = await session.get(AlertModel, alert_id)
-        if not row:
-            return {"ok": False}
-        await session.delete(row)
-        await session.commit()
-        return {"ok": True}
+    async def event_generator():
 
+        last_id = 0
 
-async def event_generator():
-    # Heartbeat SSE stream; replace with pub/sub in production
-    while True:
-        await asyncio.sleep(15)
-        yield "event: heartbeat\ndata: {}\n\n"
+        while True:
 
+            async with AsyncSessionLocal() as session:
 
-@router.get('/alerts/stream')
-async def alerts_stream():
+                result = await session.execute(
+                    select(Alert)
+                    .where(Alert.id > last_id)
+                    .order_by(Alert.id)
+                )
+
+                alerts = result.scalars().all()
+
+                for alert in alerts:
+
+                    last_id = alert.id
+
+                    yield {
+                        "event": "new_alert",
+                        "data": alert.message
+                    }
+
+            await asyncio.sleep(2)
+
     return EventSourceResponse(event_generator())
